@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather Data Analysis – NeoGlow</title>
+  <style>
+    :root{
+      --bg:#0a0b10; --panel:#0f1220; --muted:#7a86a1; --text:#e8ecff; --brand:#7c5cff; --accent:#00e0ff; --warn:#ffcd56; --danger:#ff6b6b; --ok:#00d084;
+      --ring: 0 0 0 2px rgba(124,92,255,.35), 0 0 30px rgba(124,92,255,.25), inset 0 0 12px rgba(124,92,255,.15);
+      --glass: rgba(255,255,255,0.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; background: radial-gradient(1200px 600px at 20% -10%, rgba(124,92,255,.25), transparent 60%), radial-gradient(1000px 600px at 120% 20%, rgba(0,224,255,.18), transparent 50%), var(--bg);
+      color:var(--text);
+    }
+    a{color:var(--accent); text-decoration:none}
+    .app{display:grid; grid-template-columns: 270px 1fr; min-height:100vh}
+    .sidebar{
+      background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border-right:1px solid rgba(255,255,255,.06); padding:20px; position:sticky; top:0; height:100vh;
+      backdrop-filter: blur(8px);
+    }
+    .brand{display:flex; align-items:center; gap:12px; font-weight:800; letter-spacing:.2px}
+    .logo{width:36px; height:36px; display:grid; place-items:center; background:linear-gradient(135deg, var(--brand), var(--accent)); border-radius:12px; box-shadow: var(--ring)}
+    .muted{color:var(--muted)}
+    .nav{margin-top:20px; display:grid; gap:8px}
+    .nav button{
+      width:100%; text-align:left; background:transparent; border:1px solid rgba(255,255,255,.08); color:var(--text); padding:12px 14px; border-radius:14px; cursor:pointer;
+      transition:.2s transform, .2s background, .2s border-color;
+    }
+    .nav button.active, .nav button:hover{ background:var(--glass); border-color: rgba(124,92,255,.45); box-shadow: var(--ring)}
+    .panel{
+      background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:18px; padding:16px; box-shadow: 0 10px 30px rgba(0,0,0,.25), inset 0 0 20px rgba(255,255,255,.03);
+    }
+    .topbar{display:flex; align-items:center; gap:12px; padding:16px 20px; position:sticky; top:0; z-index:5; background: linear-gradient(180deg, rgba(10,11,16,.9), rgba(10,11,16,.6)); backdrop-filter: blur(8px); border-bottom:1px solid rgba(255,255,255,.06)}
+    .search{display:flex; gap:10px; align-items:center}
+    .search input{flex:1; min-width:240px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color:var(--text); padding:12px 14px; border-radius:14px}
+    .btn{background:linear-gradient(135deg, var(--brand), var(--accent)); color:white; border:none; padding:10px 14px; border-radius:12px; cursor:pointer; box-shadow: var(--ring)}
+    .ghost{background:transparent; border:1px solid rgba(255,255,255,.12); box-shadow:none}
+    .content{padding:20px; display:grid; gap:16px}
+    .grid{display:grid; grid-template-columns: repeat(12, 1fr); gap:16px}
+    .col-3{grid-column: span 3}
+    .col-4{grid-column: span 4}
+    .col-6{grid-column: span 6}
+    .col-8{grid-column: span 8}
+    .col-12{grid-column: span 12}
+    @media (max-width: 1100px){ .app{grid-template-columns: 1fr} .sidebar{position:relative; height:auto} .grid{grid-template-columns: repeat(6, 1fr)} .col-8{grid-column: span 6} .col-6{grid-column: span 6} .col-4{grid-column: span 6} .col-3{grid-column: span 3}}
+    @media (max-width: 720px){ .grid{grid-template-columns: repeat(2, 1fr)} .col-8,.col-6,.col-4,.col-3{grid-column: span 2} .topbar{flex-wrap:wrap} .search input{min-width:unset; width:100%}}
+    .kpi{display:flex; align-items:center; justify-content:space-between}
+    .kpi .big{font-size:28px; font-weight:800}
+    .pill{font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14)}
+    .good{background:rgba(0,208,132,.12); border-color: rgba(0,208,132,.35)}
+    .warn{background:rgba(255,205,86,.12); border-color: rgba(255,205,86,.35)}
+    .bad{background:rgba(255,107,107,.12); border-color: rgba(255,107,107,.35)}
+    canvas{width:100%; height:260px; display:block; background:rgba(0,0,0,.15); border-radius:14px}
+    table{width:100%; border-collapse: collapse;}
+    th,td{padding:10px 12px; border-bottom:1px dashed rgba(255,255,255,.08); text-align:left}
+    tr:hover td{background:rgba(255,255,255,.03)}
+    .footer{opacity:.7; font-size:12px; padding:12px 16px}
+    .chip{padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12);}
+    .row{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .range{accent-color: var(--brand)}
+    .toggle{width:44px; height:28px; border-radius:999px; position:relative; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.12); cursor:pointer}
+    .toggle i{position:absolute; top:2px; left:2px; width:24px; height:24px; border-radius:50%; background:linear-gradient(135deg,var(--brand),var(--accent)); transition:.2s left}
+    .toggle.on i{left:18px}
+    .hint{font-size:12px; color:var(--muted)}
+    .code{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:rgba(255,255,255,.06); padding:4px 8px; border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="logo">⛅</div> <div><div>NeoGlow Weather</div><div class="muted" id="todayLabel"></div></div></div>
+      <div style="margin-top:14px" class="hint">A complete weather data analysis project in a single HTML file. Type a city, analyze trends, import CSVs, and export insights.</div>
+      <div class="nav">
+        <button class="active" data-view="dashboard">Dashboard</button>
+        <button data-view="hourly">Hourly</button>
+        <button data-view="seven">7‑Day</button>
+        <button data-view="history">Historical</button>
+        <button data-view="import">Import / Export</button>
+        <button data-view="about">About</button>
+      </div>
+      <div style="margin-top:20px" class="panel">
+        <div class="row" style="justify-content:space-between">
+          <div>Theme</div>
+          <div id="themeToggle" class="toggle"><i></i></div>
+        </div>
+        <div class="row" style="justify-content:space-between; margin-top:10px">
+          <div>Units</div>
+          <div class="row"><span class="chip" id="unitLabel">Metric (°C)</span> <button class="btn ghost" id="unitToggle">Toggle</button></div>
+        </div>
+      </div>
+      <div class="footer">Data by <span class="code">Open‑Meteo</span>. No API key required. Your queries run in the browser.</div>
+    </aside>
+
+    <main>
+      <div class="topbar">
+        <div class="search panel" style="flex:1">
+          <input id="cityInput" placeholder="Search city (e.g., Bengaluru, London)" />
+          <button class="btn" id="searchBtn">Search</button>
+          <button class="btn ghost" id="useMyLoc">Use my location</button>
+        </div>
+        <div class="row panel">
+          <div class="chip" id="statusChip">Idle</div>
+          <div class="chip" id="coordChip">—</div>
+        </div>
+      </div>
+
+      <div class="content">
+        <!-- DASHBOARD -->
+        <section class="grid" data-route="dashboard">
+          <div class="panel col-8">
+            <div class="kpi"><div>
+              <div class="muted">Current Weather</div>
+              <div class="big" id="currTemp">—</div>
+            </div>
+            <div class="row">
+              <span class="pill" id="currDesc">—</span>
+              <span class="pill" id="currFeels">Feels like —</span>
+              <span class="pill" id="uvChip">UV —</span>
+            </div></div>
+            <div style="margin-top:12px" class="row">
+              <div class="chip" id="sunTimes">Sunrise — | Sunset —</div>
+              <div class="chip" id="windInfo">Wind —</div>
+              <div class="chip" id="humidInfo">Humidity —</div>
+              <div class="chip" id="rainInfo">Precip —</div>
+            </div>
+          </div>
+          <div class="panel col-4">
+            <div class="muted">Quick Stats (last 24h)</div>
+            <div style="margin-top:8px">
+              <div>Max: <b id="qsMax">—</b></div>
+              <div>Min: <b id="qsMin">—</b></div>
+              <div>Mean: <b id="qsMean">—</b></div>
+              <div>Variance: <b id="qsVar">—</b></div>
+              <div>Dew Point: <b id="qsDew">—</b></div>
+            </div>
+          </div>
+
+          <div class="panel col-12">
+            <div class="row" style="justify-content:space-between; align-items:center">
+              <div>
+                <div class="muted">Temperature (Next 48h)</div>
+                <div class="hint">Scroll/pinch to zoom (mobile: drag). Tap to inspect.</div>
+              </div>
+              <div class="row">
+                <label class="row"><input id="smoothToggle" type="checkbox" style="margin-right:6px">Smooth</label>
+                <label class="row"><input id="showPrecip" type="checkbox" style="margin-right:6px" checked>Precip</label>
+              </div>
+            </div>
+            <canvas id="chart48"></canvas>
+          </div>
+
+          <div class="panel col-6">
+            <div class="muted">7‑Day Forecast (High/Low)</div>
+            <canvas id="chart7"></canvas>
+          </div>
+          <div class="panel col-6">
+            <div class="row" style="justify-content:space-between; align-items:center">
+              <div class="muted">Forecast Table</div>
+              <div class="row">
+                <button class="btn ghost" id="exportTable">Export CSV</button>
+              </div>
+            </div>
+            <div style="max-height:300px; overflow:auto">
+              <table id="forecastTable">
+                <thead><tr><th>Date</th><th>Min</th><th>Max</th><th>Precip</th><th>Sunrise</th><th>Sunset</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- HOURLY -->
+        <section class="grid" data-route="hourly" hidden>
+          <div class="panel col-12">
+            <div class="row" style="justify-content:space-between">
+              <div class="muted">Hourly Metrics (Next 5 days)</div>
+              <div class="row">
+                <select id="hourlyMetric" class="chip">
+                  <option value="temperature_2m">Temperature</option>
+                  <option value="relative_humidity_2m">Humidity</option>
+                  <option value="wind_speed_10m">Wind Speed</option>
+                  <option value="precipitation">Precipitation</option>
+                </select>
+                <input id="hourlyWindow" type="range" class="range" min="24" max="120" step="12" value="72" />
+                <span class="chip" id="hourlyWindowLabel">72h</span>
+              </div>
+            </div>
+            <canvas id="chartHourly"></canvas>
+          </div>
+        </section>
+
+        <!-- 7 DAY -->
+        <section class="grid" data-route="seven" hidden>
+          <div class="panel col-12">
+            <div class="muted">7‑Day Details</div>
+            <div class="row hint">Tap a day to see expanded details.</div>
+            <div id="sevenWrap" class="grid" style="grid-template-columns: repeat(7, 1fr); gap:12px; margin-top:12px"></div>
+          </div>
+        </section>
+
+        <!-- HISTORICAL -->
+        <section class="grid" data-route="history" hidden>
+          <div class="panel col-12">
+            <div class="row" style="justify-content:space-between; align-items:flex-end">
+              <div>
+                <div class="muted">Historical Analysis (Archive API)</div>
+                <div class="hint">Select a date range up to 31 days for quick results.</div>
+              </div>
+              <div class="row">
+                <input id="startDate" type="date" class="chip" />
+                <input id="endDate" type="date" class="chip" />
+                <button class="btn" id="fetchHistory">Analyze</button>
+              </div>
+            </div>
+            <div class="grid" style="margin-top:12px">
+              <div class="col-6 panel">
+                <div class="muted">Daily Mean Temperature</div>
+                <canvas id="chartHistTemp"></canvas>
+              </div>
+              <div class="col-6 panel">
+                <div class="muted">Daily Precipitation Sum</div>
+                <canvas id="chartHistRain"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- IMPORT / EXPORT -->
+        <section class="grid" data-route="import" hidden>
+          <div class="panel col-12">
+            <div class="muted">Bring Your Own Data (CSV)</div>
+            <div class="hint">CSV columns supported: <span class="code">timestamp,temp,humidity,wind,precip</span> (ISO timestamps). We'll compute stats and plot.</div>
+            <div class="row" style="margin-top:8px">
+              <input id="csvFile" type="file" accept=".csv" />
+              <button class="btn" id="parseCsv">Parse & Visualize</button>
+              <button class="btn ghost" id="downloadSample">Download Sample CSV</button>
+            </div>
+          </div>
+          <div class="panel col-12" id="csvStatsPanel" hidden>
+            <div class="row" style="justify-content:space-between">
+              <div class="muted">CSV Summary</div>
+              <div class="row">
+                <span class="chip" id="csvCount">Rows: —</span>
+                <span class="chip" id="csvRange">Range: —</span>
+                <span class="chip" id="csvMean">Mean: —</span>
+                <span class="chip" id="csvMinMax">Min/Max: —</span>
+              </div>
+            </div>
+            <canvas id="chartCsv"></canvas>
+          </div>
+        </section>
+
+        <!-- ABOUT -->
+        <section class="grid" data-route="about" hidden>
+          <div class="panel col-12">
+            <h2>About this Project</h2>
+            <p>This is a complete, self‑contained weather data analysis website built with vanilla HTML/CSS/JS. It uses the free <span class="code">Open‑Meteo</span> APIs for geocoding, forecasts, and historical data — no key required. It also supports offline demo mode and CSV import for your own datasets.</p>
+            <ul>
+              <li>Search by city name or use your device location.</li>
+              <li>See current conditions, 48‑hour trends, 7‑day highs/lows, and hourly drill‑down.</li>
+              <li>Analyze historical windows: mean temp and rain per day.</li>
+              <li>Import your CSV logs and export forecast tables as CSV.</li>
+              <li>NeoGlow theme with dark/light toggle and metric/imperial units.</li>
+            </ul>
+            <p class="hint">Tip: Everything is client‑side; you can host this file on any static server or simply open it locally.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const $ = (s, r=document) => r.querySelector(s);
+    const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+    const fmt = n => typeof n === 'number' ? n.toFixed(1) : n;
+    const state = { unit:'metric', theme:'dark', loc:null, data:null, hourlyMetric:'temperature_2m' };
+    const weatherCodes = {
+      0:"Clear",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Depositing rime fog",
+      51:"Drizzle: Light",53:"Drizzle: Moderate",55:"Drizzle: Dense",56:"Freezing Drizzle: Light",57:"Freezing Drizzle: Dense",
+      61:"Rain: Slight",63:"Rain: Moderate",65:"Rain: Heavy",66:"Freezing Rain: Light",67:"Freezing Rain: Heavy",
+      71:"Snow fall: Slight",73:"Snow fall: Moderate",75:"Snow fall: Heavy",77:"Snow grains",
+      80:"Rain showers: Slight",81:"Rain showers: Moderate",82:"Rain showers: Violent",
+      85:"Snow showers: Slight",86:"Snow showers: Heavy",95:"Thunderstorm",96:"Thunderstorm w/ slight hail",99:"Thunderstorm w/ heavy hail"
+    };
+
+    function setToday(){ const d=new Date(); $('#todayLabel').textContent = d.toLocaleString(undefined,{weekday:'long', year:'numeric', month:'short', day:'numeric'}); }
+
+    function save(){ localStorage.setItem('wx_state', JSON.stringify({unit:state.unit, theme:state.theme, lastLoc:state.loc})); }
+    function load(){ try{ const s=JSON.parse(localStorage.getItem('wx_state')||'{}'); if(s.unit) state.unit=s.unit; if(s.theme) state.theme=s.theme; if(s.lastLoc) state.loc=s.lastLoc; }catch(e){} }
+
+    function setTheme(t){ state.theme=t; const dark = t==='dark'; document.body.style.background = dark ? 'radial-gradient(1200px 600px at 20% -10%, rgba(124,92,255,.25), transparent 60%), radial-gradient(1000px 600px at 120% 20%, rgba(0,224,255,.18), transparent 50%), var(--bg)' : '#f6f7fb'; document.body.style.color = dark ? 'var(--text)' : '#111'; $('#themeToggle').classList.toggle('on', t!=='dark'); save(); }
+
+    function toggleUnits(){ state.unit = state.unit==='metric' ? 'imperial':'metric'; $('#unitLabel').textContent = state.unit==='metric' ? 'Metric (°C)' : 'Imperial (°F)'; renderAll(); save(); }
+
+    // Simple mini chart engine
+    function drawLineChart(canvas, series, {labels=[], yLabel='', smooth=false, fill=null, points=false, secondSeries=null, y2Label=''}={}){
+      const dpr=window.devicePixelRatio||1; const W=canvas.clientWidth, H=canvas.clientHeight; canvas.width=W*dpr; canvas.height=H*dpr; const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr);
+      ctx.clearRect(0,0,W,H);
+      const pad=38; const innerW=W-pad*2, innerH=H-pad*2;
+      const vals = series.filter(v=>Number.isFinite(v));
+      const min = Math.min(...vals); const max = Math.max(...vals);
+      const min2 = secondSeries? Math.min(...secondSeries.filter(Number.isFinite)) : null;
+      const max2 = secondSeries? Math.max(...secondSeries.filter(Number.isFinite)) : null;
+      function yScale(v, is2=false){
+        const mn = is2? min2 : min; const mx = is2? max2 : max; const span = (mx-mn)||1; return H-pad - ( (v-mn)/span )*innerH;
+      }
+      function xScale(i){ return pad + (i/(series.length-1))*innerW; }
+      ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,0.9)';
+      ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(pad, pad, innerW, innerH);
+      // grid
+      ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=1;
+      ctx.beginPath(); for(let g=0; g<=5; g++){ const y=pad+g*(innerH/5); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y);} ctx.stroke();
+      // axis labels
+      ctx.fillStyle='rgba(255,255,255,0.7)'; ctx.font='12px system-ui'; ctx.fillText(yLabel, 6, 14);
+      if(secondSeries) ctx.fillText(y2Label, W-60, 14);
+      // series
+      function pathFor(arr, is2=false){
+        const p=new Path2D();
+        arr.forEach((v,i)=>{
+          const x=xScale(i), y=yScale(v,is2);
+          if(i===0) p.moveTo(x,y); else if(smooth){
+            const x0=xScale(i-1), y0=yScale(arr[i-1],is2);
+            const cx=(x0+x)/2; p.bezierCurveTo(cx,y0, cx,y, x,y);
+          } else p.lineTo(x,y);
+        });
+        return p;
+      }
+      ctx.strokeStyle='white'; ctx.lineWidth=2; ctx.stroke(pathFor(series));
+      if(secondSeries){ ctx.strokeStyle='rgba(0,224,255,0.9)'; ctx.stroke(pathFor(secondSeries,true)); }
+      if(fill){ ctx.save(); ctx.globalAlpha=0.2; ctx.fillStyle=fill; const p=pathFor(series); const xLast=xScale(series.length-1); const yBase=H-pad; p.lineTo(xLast, yBase); p.lineTo(pad, yBase); p.closePath(); ctx.fill(p); ctx.restore(); }
+      if(points){ ctx.fillStyle='white'; series.forEach((v,i)=>{ const x=xScale(i), y=yScale(v); ctx.beginPath(); ctx.arc(x,y,2.5,0,Math.PI*2); ctx.fill(); }); }
+      return {min,max,min2,max2};
+    }
+
+    function dewPointC(tempC, rh){ // Magnus formula
+      const a=17.62, b=243.12; const gamma = (a*tempC)/(b+tempC) + Math.log(rh/100); return (b*gamma)/(a-gamma);
+    }
+
+    function toUnitTemp(c){ return state.unit==='metric' ? c : (c*9/5+32); }
+    function fromUnitTemp(x){ return state.unit==='metric' ? x : ((x-32)*5/9); }
+    function toUnitSpeed(ms){ return state.unit==='metric' ? ms : ms*2.23694; }
+
+    async function geocodeCity(name){
+      const url = https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=en&format=json;
+      const r = await fetch(url); if(!r.ok) throw new Error('Geocoding failed'); const j=await r.json(); if(!j.results||!j.results.length) throw new Error('City not found');
+      const {latitude, longitude, name:label, country, timezone} = j.results[0]; return {lat:latitude, lon:longitude, label:${label}, ${country}, tz:timezone};
+    }
+
+    async function fetchForecast(lat, lon){
+      const params = new URLSearchParams({
+        latitude: lat, longitude: lon, timezone: 'auto',
+        current: ['temperature_2m','relative_humidity_2m','apparent_temperature','is_day','precipitation','weather_code','wind_speed_10m','wind_direction_10m','uv_index'].join(','),
+        hourly: ['temperature_2m','relative_humidity_2m','precipitation','weather_code','wind_speed_10m'].join(','),
+        daily: ['temperature_2m_max','temperature_2m_min','sunrise','sunset','uv_index_max','precipitation_sum','wind_speed_10m_max'].join(',')
+      });
+      const url = https://api.open-meteo.com/v1/forecast?${params.toString()};
+      const r = await fetch(url); if(!r.ok) throw new Error('Forecast failed'); return await r.json();
+    }
+
+    async function fetchArchive(lat, lon, start, end){
+      const params = new URLSearchParams({
+        latitude: lat, longitude: lon, timezone:'auto', start_date: start, end_date: end,
+        daily: ['temperature_2m_mean','precipitation_sum'].join(',')
+      });
+      const url = https://archive-api.open-meteo.com/v1/archive?${params.toString()};
+      const r = await fetch(url); if(!r.ok) throw new Error('Archive failed'); return await r.json();
+    }
+
+    function setStatus(msg){ $('#statusChip').textContent = msg; }
+
+    async function doSearch(byCity){
+      try{
+        setStatus('Searching…');
+        let loc = state.loc;
+        if(byCity){ loc = await geocodeCity($('#cityInput').value.trim()); }
+        if(!loc) throw new Error('No location');
+        $('#coordChip').textContent = ${loc.label||''}  (${loc.lat.toFixed(3)}, ${loc.lon.toFixed(3)});
+        setStatus('Fetching forecast…');
+        const data = await fetchForecast(loc.lat, loc.lon);
+        state.data = {loc, data};
+        setStatus('Rendering…');
+        renderAll(); save();
+        setStatus('Ready');
+      }catch(e){ console.error(e); setStatus('Error'); alert('Failed: '+e.message+'\nTip: Try another city or Use my location.'); }
+    }
+
+    function renderAll(){ if(!state.data) return; const {data}=state.data;
+      // Current
+      const c = data.current;
+      const tC = c.temperature_2m; const t = toUnitTemp(tC);
+      $('#currTemp').textContent = ${fmt(t)}° ${state.unit==='metric'?'C':'F'};
+      $('#currFeels').textContent = Feels like ${fmt(toUnitTemp(c.apparent_temperature))}°;
+      $('#uvChip').textContent = UV ${c.uv_index ?? '—'};
+      $('#currDesc').textContent = weatherCodes[c.weather_code]||'—';
+      $('#windInfo').textContent = Wind ${fmt(toUnitSpeed(c.wind_speed_10m))} ${state.unit==='metric'?'m/s':'mph'} @ ${c.wind_direction_10m}°;
+      $('#humidInfo').textContent = Humidity ${c.relative_humidity_2m}%;
+      $('#rainInfo').textContent = Precip ${c.precipitation||0} mm;
+      $('#sunTimes').textContent = Sunrise ${data.daily.sunrise[0].slice(11,16)} | Sunset ${data.daily.sunset[0].slice(11,16)};
+
+      // Quick stats last 24h
+      const h = data.hourly; const tempsC = h.temperature_2m.slice(0,24); const hum = h.relative_humidity_2m.slice(0,24);
+      const maxC=Math.max(...tempsC), minC=Math.min(...tempsC), meanC=tempsC.reduce((a,b)=>a+b,0)/tempsC.length; const variance=tempsC.reduce((a,b)=>a+(b-meanC)**2,0)/tempsC.length;
+      $('#qsMax').textContent = ${fmt(toUnitTemp(maxC))}°; $('#qsMin').textContent = ${fmt(toUnitTemp(minC))}°; $('#qsMean').textContent = ${fmt(toUnitTemp(meanC))}°; $('#qsVar').textContent = fmt(variance);
+      const dp = dewPointC(meanC, hum.reduce((a,b)=>a+b,0)/hum.length); $('#qsDew').textContent = ${fmt(toUnitTemp(dp))}°;
+
+      // 48h chart
+      const len=Math.min(48, h.temperature_2m.length); const temps=h.temperature_2m.slice(0,len).map(toUnitTemp); const pr=h.precipitation.slice(0,len);
+      drawLineChart($('#chart48'), temps, {labels:h.time.slice(0,len), yLabel: Temp (°${state.unit==='metric'?'C':'F'}), smooth:$('#smoothToggle').checked, fill:'white', secondSeries: $('#showPrecip').checked? pr : null, y2Label:'Precip (mm)'});
+
+      // 7-day chart & table
+      const days=data.daily.time.length; const tmin=data.daily.temperature_2m_min.map(toUnitTemp); const tmax=data.daily.temperature_2m_max.map(toUnitTemp);
+      drawLineChart($('#chart7'), tmax, {labels:data.daily.time, yLabel:High (°${state.unit==='metric'?'C':'F'}), smooth:true, secondSeries:tmin, y2Label:'Low'});
+      const tb = $('#forecastTable tbody'); tb.innerHTML='';
+      for(let i=0;i<days;i++){
+        const tr=document.createElement('tr');
+        tr.innerHTML=<td>${data.daily.time[i]}</td><td>${fmt(tmin[i])}°</td><td>${fmt(tmax[i])}°</td><td>${data.daily.precipitation_sum[i]??0} mm</td><td>${data.daily.sunrise[i].slice(11,16)}</td><td>${data.daily.sunset[i].slice(11,16)}</td>; tb.appendChild(tr);
+      }
+
+      // Hourly page initial
+      renderHourly();
+      // Seven page cards
+      renderSeven();
+    }
+
+    function renderHourly(){ if(!state.data) return; const {data}=state.data; const h=data.hourly; const metric=$('#hourlyMetric').value; const win=parseInt($('#hourlyWindow').value,10);
+      $('#hourlyWindowLabel').textContent = win+'h'; const series=h[metric].slice(0,win);
+      const labelMap={temperature_2m:Temp (°${state.unit==='metric'?'C':'F'}), relative_humidity_2m:'Humidity (%)', wind_speed_10m:Wind (${state.unit==='metric'?'m/s':'mph'}), precipitation:'Precip (mm)'};
+      let s=series; if(metric==='temperature_2m') s = series.map(toUnitTemp); if(metric==='wind_speed_10m') s = series.map(toUnitSpeed);
+      drawLineChart($('#chartHourly'), s, {labels:h.time.slice(0,win), yLabel:labelMap[metric], smooth:true});
+    }
+
+    function renderSeven(){ if(!state.data) return; const {data}=state.data; const wrap=$('#sevenWrap'); wrap.innerHTML='';
+      data.daily.time.forEach((d,i)=>{
+        const card=document.createElement('div'); card.className='panel'; card.style.cursor='pointer'; const hi=toUnitTemp(data.daily.temperature_2m_max[i]); const lo=toUnitTemp(data.daily.temperature_2m_min[i]); const pr=data.daily.precipitation_sum[i]||0; const uv=data.daily.uv_index_max[i]||0;
+        card.innerHTML=`<div class="kpi"><div><div class="muted">${d}</div><div class="big">${fmt(hi)}° / ${fmt(lo)}°</div></div><span class="pill ${uv>7?'bad':uv>5?'warn':'good'}">UV ${uv}</span></div>
+          <div class="row" style="margin-top:8px"><span class="chip">Rain ${pr} mm</span><span class="chip">Sunrise ${data.daily.sunrise[i].slice(11,16)}</span><span class="chip">Sunset ${data.daily.sunset[i].slice(11,16)}</span></div>`;
+        card.addEventListener('click',()=>{ $('#navSeven').click; window.location.hash='#seven'; });
+        wrap.appendChild(card);
+      });
+    }
+
+    function exportTableCSV(){ const rows=[[...$('#forecastTable thead tr').children].map(th=>th.textContent)]; $$('#forecastTable tbody tr').forEach(tr=>rows.push([...tr.children].map(td=>td.textContent))); const csv=rows.map(r=>r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='forecast.csv'; a.click(); URL.revokeObjectURL(a.href); }
+
+    function parseCSV(text){
+      const lines=text.trim().split(/\r?\n/); const head=lines[0].split(',').map(s=>s.trim()); const idx={}; ['timestamp','temp','humidity','wind','precip'].forEach(k=>{ idx[k]=head.indexOf(k); });
+      const rows=lines.slice(1).map(l=>{ const c=l.split(','); return {ts:new Date(c[idx.timestamp]), temp: parseFloat(c[idx.temp]), hum: parseFloat(c[idx.humidity]), wind: parseFloat(c[idx.wind]), pr: parseFloat(c[idx.precip])}; });
+      return rows.filter(r=>Number.isFinite(r.temp));
+    }
+
+    function summarizeCSV(rows){ const n=rows.length; const mean=rows.reduce((a,b)=>a+b.temp,0)/n; const min=Math.min(...rows.map(r=>r.temp)); const max=Math.max(...rows.map(r=>r.temp)); const span = ${rows[0]?.ts?.toISOString()?.slice(0,10)||'?'} → ${rows[n-1]?.ts?.toISOString()?.slice(0,10)||'?'}; return {n,mean,min,max,span}; }
+
+    function renderCSV(rows){ const {n,mean,min,max,span}=summarizeCSV(rows); $('#csvStatsPanel').hidden=false; $('#csvCount').textContent = Rows: ${n}; $('#csvRange').textContent = Range: ${span}; $('#csvMean').textContent = Mean: ${fmt(mean)}°; $('#csvMinMax').textContent = Min/Max: ${fmt(min)}° / ${fmt(max)}°;
+      const series = rows.map(r=>r.temp); drawLineChart($('#chartCsv'), series, {labels: rows.map(r=>r.ts.toISOString()), yLabel:'CSV Temp', smooth:true}); }
+
+    function downloadSample(){ const sample=timestamp,temp,humidity,wind,precip\n2025-08-01T00:00:00Z,26.2,70,2.4,0\n2025-08-01T01:00:00Z,25.9,71,2.2,0\n2025-08-01T02:00:00Z,25.4,73,2.0,0\n2025-08-01T03:00:00Z,25.0,74,1.9,0\n2025-08-01T04:00:00Z,24.6,75,1.8,0\n2025-08-01T05:00:00Z,24.3,76,1.8,0\n2025-08-01T06:00:00Z,24.8,75,2.0,0\n2025-08-01T07:00:00Z,26.1,70,2.4,0\n2025-08-01T08:00:00Z,28.3,62,3.1,0\n2025-08-01T09:00:00Z,30.0,58,3.6,0\n2025-08-01T10:00:00Z,31.2,55,4.0,0\n2025-08-01T11:00:00Z,32.1,52,4.5,0\n2025-08-01T12:00:00Z,32.6,50,4.9,0\n2025-08-01T13:00:00Z,32.4,51,4.8,0\n2025-08-01T14:00:00Z,31.6,54,4.5,0\n2025-08-01T15:00:00Z,30.1,58,4.1,0\n2025-08-01T16:00:00Z,28.4,63,3.5,0\n2025-08-01T17:00:00Z,27.1,67,3.0,0\n2025-08-01T18:00:00Z,26.2,70,2.6,0\n2025-08-01T19:00:00Z,25.7,72,2.4,0\n2025-08-01T20:00:00Z,25.3,73,2.2,0\n2025-08-01T21:00:00Z,25.0,74,2.1,0\n2025-08-01T22:00:00Z,24.8,75,2.0,0\n2025-08-01T23:00:00Z,24.6,75,1.9,0\n; const blob=new Blob([sample],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='sample_weather.csv'; a.click(); URL.revokeObjectURL(a.href); }
+
+    function route(view){ $$('section[data-route]').forEach(s=>s.hidden = s.getAttribute('data-route')!==view); $$('.nav button').forEach(b=>b.classList.toggle('active', b.dataset.view===view)); }
+
+    // Events
+    window.addEventListener('DOMContentLoaded',()=>{
+      load(); setToday(); setTheme(state.theme); $('#unitLabel').textContent = state.unit==='metric' ? 'Metric (°C)' : 'Imperial (°F)';
+      $('#themeToggle').addEventListener('click', ()=> setTheme(state.theme==='dark'?'light':'dark'));
+      $('#unitToggle').addEventListener('click', toggleUnits);
+      $('#searchBtn').addEventListener('click', ()=> doSearch(true));
+      $('#cityInput').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(true); });
+      $('#useMyLoc').addEventListener('click', ()=> navigator.geolocation?.getCurrentPosition(async pos=>{ state.loc={lat:pos.coords.latitude, lon:pos.coords.longitude, label:'My Location'}; doSearch(false); }, err=> alert('Location failed: '+err.message)));
+      $('#smoothToggle').addEventListener('change', renderAll);
+      $('#showPrecip').addEventListener('change', renderAll);
+      $('#hourlyMetric').addEventListener('change', renderHourly);
+      $('#hourlyWindow').addEventListener('input', renderHourly);
+      $('#exportTable').addEventListener('click', exportTableCSV);
+      $('#parseCsv').addEventListener('click', async()=>{ const f=$('#csvFile').files[0]; if(!f) return alert('Choose a CSV file first'); const text=await f.text(); const rows=parseCSV(text); if(!rows.length) return alert('No rows parsed'); renderCSV(rows); route('import'); });
+      $('#downloadSample').addEventListener('click', downloadSample);
+      $$('.nav button').forEach(b=> b.addEventListener('click', ()=> route(b.dataset.view)));
+
+      // Preload with last loc or a default city (Bengaluru)
+      (async()=>{
+        try{
+          if(!state.loc){ state.loc = await geocodeCity('Bengaluru'); $('#cityInput').value='Bengaluru'; }
+          await doSearch(false);
+        }catch(e){ console.warn('Initial load failed', e); setStatus('Offline demo'); // minimal offline demo
+          const now=new Date(); const hours=[...Array(120)].map((,i)=> new Date(now.getTime()+i*3600e3).toISOString()); const days=[...Array(7)].map((,i)=> new Date(now.getTime()+i*86400e3).toISOString().slice(0,10));
+          state.data={loc:{lat:12.97, lon:77.59, label:'Bengaluru (Demo)'}, data:{ current:{temperature_2m:28, relative_humidity_2m:65, apparent_temperature:30, is_day:1, precipitation:0, weather_code:1, wind_speed_10m:2.5, wind_direction_10m:140, uv_index:6}, hourly:{time:hours, temperature_2m:hours.map((,i)=> 24+6*Math.sin(i/8)), relative_humidity_2m:hours.map((,i)=> 60+15*Math.cos(i/10)), precipitation:hours.map((,i)=> i%12===0?2:0), weather_code:hours.map(=>1), wind_speed_10m:hours.map((,i)=> 2+Math.abs(Math.sin(i/7)) )}, daily:{ time:days, temperature_2m_min:days.map((,i)=>22+Math.sin(i)*2), temperature_2m_max:days.map((,i)=>31+Math.sin(i)*2), sunrise:days.map(d=> d+'T06:00'), sunset:days.map(d=> d+'T18:30'), uv_index_max:days.map((,i)=> 5+ (i%3)), precipitation_sum:days.map((,i)=> i%2?2:0), wind_speed_10m_max:days.map((,i)=> 6+ i%4 ) } }};
+          renderAll();
+        }
+      })();
+    });
+  </script>
+</body>
+</html>
